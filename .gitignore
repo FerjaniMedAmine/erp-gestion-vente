@@ -1,0 +1,4 @@
+.local/
+target/
+frontend/node_modules/
+frontend/dist/
