@@ -1,44 +1,43 @@
 # Gestion de vente · Démo locale
 
-Cette première version permet de consulter et de créer des clients, des produits et des services. React affiche les deux listes et leurs formulaires. Spring Boot contrôle les droits et enregistre les fiches dans PostgreSQL.
+Le catalogue de produits et services est public. Un compte client permet de passer une commande et de suivre sa confirmation. L’administration gère les produits, les prix, les clients, les commandes et les paramètres de vente.
 
 ## Démarrer
 
-Depuis le dossier `sales-demo`, lancer `./start.sh`, puis ouvrir **http://127.0.0.1:8086**. La première exécution télécharge les dépendances. Le script utilise Java 21, Maven, Node.js, npm, OpenSSL et les outils serveur de PostgreSQL. React et l’API sont servis à la même adresse.
+Prérequis : Java 21, IntelliJ IDEA avec le projet Maven importé, Node.js avec npm et un serveur PostgreSQL en cours d’exécution.
 
-Se connecter avec un des comptes suivants. Leur mot de passe commun pour cette démo est **VenteDemo123!**.
+1. Dans pgAdmin, faire un clic droit sur **Databases**, puis choisir **Create → Database**. Créer la base `erp_vente` avec le compte PostgreSQL utilisé par l’application comme propriétaire. Si la base existe déjà, utiliser ses paramètres de connexion.
+2. Ouvrir `.env` à la racine du projet ou le créer à partir de `.env.example`. Renseigner `SALES_DB_PASSWORD` et adapter `SALES_DB_USER` et `SALES_DB_URL` aux paramètres du serveur pgAdmin. Configurer `SALES_ADMIN_EMAIL` et `SALES_ADMIN_PASSWORD` pour activer la connexion administrateur. Le mot de passe administrateur doit contenir au moins 12 caractères et au plus 72 octets.
+3. Dans IntelliJ, ouvrir `frontend/package.json`. Au premier lancement, choisir **Run 'npm install'** dans le menu contextuel. Cliquer ensuite sur l’icône d’exécution à côté du script `build`. Relancer ce script après une modification de React.
+4. Recharger le projet depuis la fenêtre **Maven** d’IntelliJ après une modification de `pom.xml`. Ouvrir `SalesApplication.java` et cliquer sur l’icône verte à côté de `main`. Spring Boot lit `.env` depuis la racine du projet. Dans le navigateur, ouvrir **http://127.0.0.1:8086**.
 
-| Compte | Consulter clients et produits | Créer un client | Créer un produit |
-|---|---|---|---|
-| lecteur | Oui | Non | Non |
-| commercial | Oui | Oui | Non |
-| responsable | Oui | Oui | Oui |
+Git ignore le fichier `.env`. Spring le lit comme un fichier Java Properties. Saisir les valeurs sans guillemets et doubler les barres obliques inverses (`\`) qui font partie du mot de passe. Les variables d’environnement déjà définies restent prioritaires.
 
-Ces droits sont une proposition pour le prototype. Pour essayer le parcours complet, choisir **Responsable commercial**, créer un client, puis ouvrir **Produits** et saisir une référence, une désignation, un type, un prix HT et une devise. Se reconnecter en **Lecteur** pour consulter les fiches créées. Chaque compte a un seul rôle, qui accorde plusieurs permissions.
+Pour ouvrir l’administration, aller directement à **http://localhost:8086/#administration**. Le compte administrateur unique est configuré dans `.env`. Après une modification de ses identifiants, relancer Spring Boot. Le formulaire d’inscription du catalogue crée des comptes clients.
+
+## Parcours de vente
+
+1. Dans **Administration → Produits et prix**, ajouter un produit ou un service avec un prix HT et une devise.
+2. Dans **Catalogue**, ajouter des articles de même devise au panier. Au moment de commander, créer un compte client avec une adresse e-mail inédite ou se connecter. Dans **Mes commandes**, la commande apparaît en attente de confirmation.
+3. Dans **Administration → Commandes**, vérifier et confirmer la commande. Le serveur conserve le prix HT de chaque article au moment de la commande. Les modifications du catalogue s’appliquent aux nouvelles commandes.
+
+Dans **Administration → Paramètres**, modifier le nom de la boutique, ouvrir ou fermer les commandes en ligne, ou exiger un devis. L’option devis suspend les commandes directes. L’établissement des devis, la logistique et la facturation restent décrits dans les modèles BPMN. Le bouton **Tableaux de bord** ouvre une page à compléter.
+
+Après connexion, React envoie un JWT dans l’en-tête `Authorization` des requêtes protégées. Spring Security vérifie la signature RSA, l’expiration et l’autorisation client ou administrateur. Le jeton dure 30 minutes. React le conserve en mémoire et un redémarrage de Spring génère une nouvelle clé de signature pour cette démo locale.
 
 ## Modèle de données
 
-Les définitions SQL sont dans `src/main/resources/schema.sql`. Les rôles, les permissions et les trois utilisateurs de démonstration sont initialisés par `data.sql`.
+Les entités JPA dans `src/main/java/erp/sales/model` définissent les tables. Au démarrage, Hibernate crée les tables manquantes ou met à jour leur structure avec `spring.jpa.hibernate.ddl-auto=update`. Les requêtes Hibernate sont affichées avec `spring.jpa.show-sql=true`.
+
+React envoie les requêtes HTTP au contrôleur Spring MVC et affiche les résultats. Le contrôleur valide les formulaires, le service applique les règles du catalogue et les repositories Spring Data JPA lisent et enregistrent les entités dans PostgreSQL.
 
 | Table | Contenu |
 |---|---|
 | customers | Identifiant, nom ou raison sociale, e-mail unique sans distinction de casse, téléphone et adresse de facturation facultatifs |
 | products | Identifiant, référence unique mise en majuscules, désignation, bien ou service, prix unitaire HT et devise (CDF, EUR ou USD) |
-| app_users | Identifiant de connexion, empreinte du mot de passe et rôle |
-| roles | Codes des rôles |
-| permissions | Droits de consultation et de création par type de fiche |
-| role_permissions | Association entre les rôles et leurs permissions |
+| customer_accounts | Fiche client et empreinte BCrypt du mot de passe |
+| sales_orders | Client, statut, date, total HT et devise d’une commande |
+| sales_order_lines | Articles, quantités et prix HT conservés pour chaque commande |
+| shop_settings | Nom de la boutique, ouverture des commandes et exigence de devis |
 
-La base `erp_vente` utilise une instance PostgreSQL locale au projet sur le port **55438**. Son répertoire de données et son mot de passe généré se trouvent dans `.local/`, exclu du suivi de versions. Les données restent disponibles après redémarrage. Pour examiner les tables avec psql depuis ce dossier :
-
-```sh
-PGPASSWORD="$(cat .local/db-password)" psql -h 127.0.0.1 -p 55438 -U vente_demo -d erp_vente
-```
-
-Dans psql, utiliser `\dt` pour afficher les tables et `TABLE customers;` ou `TABLE products;` pour lire les fiches. Les comptes de démonstration servent à se connecter à l’application. Le compte PostgreSQL sert à la connexion de Spring.
-
-Pour arrêter l’application lancée par `./start.sh`, utiliser Ctrl+C. Pour arrêter aussi sa base locale :
-
-```sh
-"$(pg_config --bindir)/pg_ctl" -D "$PWD/.local/postgres" stop
-```
+Dans `psql`, utiliser `\dt` pour afficher les tables et `TABLE customers;` ou `TABLE products;` pour lire les fiches.
