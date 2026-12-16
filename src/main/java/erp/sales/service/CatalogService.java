@@ -18,7 +18,10 @@ public class CatalogService {
     private final CustomerRepository customers;
     private final ProductRepository products;
 
-    public CatalogService(CustomerRepository customers, ProductRepository products) {
+    private final InventoryService inventory;
+
+    public CatalogService(CustomerRepository customers, ProductRepository products, InventoryService inventory) {
+        this.inventory = inventory;
         this.customers = customers;
         this.products = products;
     }
@@ -36,13 +39,15 @@ public class CatalogService {
         return products.findAllByOrderByNameAscIdAsc();
     }
 
-    public Product createProduct(String sku, String name, String kind, BigDecimal unitPrice, String currency) {
-        return products.save(new Product(sku.toUpperCase(Locale.ROOT), name.strip(), kind, unitPrice.setScale(2), currency));
+    @Transactional
+    public Product createProduct(String sku, String name, String kind, BigDecimal unitPrice, String currency, int stock) {
+        var product = products.save(new Product(sku.toUpperCase(Locale.ROOT), name.strip(), kind, unitPrice.setScale(2), currency));
+        return stock == 0 ? product : inventory.adjust(product.getId(), 0, stock, "Stock initial");
     }
 
     @Transactional
     public Product changePrice(long productId, BigDecimal unitPrice, String currency) {
-        var product = products.findById(productId)
+        var product = products.findForUpdateById(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Produit introuvable."));
         product.changePrice(unitPrice.setScale(2), currency);
         return product;

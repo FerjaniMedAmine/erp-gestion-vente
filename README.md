@@ -21,7 +21,24 @@ Pour ouvrir l’administration, aller directement à **http://localhost:8086/#ad
 2. Dans **Catalogue**, ajouter des articles de même devise au panier. Au moment de commander, créer un compte client avec une adresse e-mail inédite ou se connecter. Dans **Mes commandes**, la commande apparaît en attente de confirmation.
 3. Dans **Administration → Commandes**, vérifier et confirmer la commande. Le serveur conserve le prix HT de chaque article au moment de la commande. Les modifications du catalogue s’appliquent aux nouvelles commandes.
 
-Dans **Administration → Paramètres**, modifier le nom de la boutique, ouvrir ou fermer les commandes en ligne, ou exiger un devis. L’option devis suspend les commandes directes. L’établissement des devis, la logistique et la facturation restent décrits dans les modèles BPMN. Le bouton **Tableaux de bord** ouvre une page à compléter.
+Dans **Administration → Paramètres**, modifier le nom de la boutique, ouvrir ou fermer les commandes en ligne, ou exiger un devis. La fermeture empêche les nouvelles demandes et les acceptations. Le refus et la consultation restent disponibles.
+
+## Gestion des stocks
+
+Dans **Administration → Produits et prix**, saisir le stock initial de chaque bien. Les services n’ont pas de limite de stock. À la première mise à jour, les biens existants démarrent à zéro. Dans **Administration → Stocks**, saisir le nombre d’unités disponibles après déduction des commandes déjà prises. Les anciennes commandes ne sont pas déduites rétroactivement.
+
+Pour une réception ou une correction, sélectionner **Gérer le stock**, saisir le nouveau total disponible et indiquer le motif. La fiche affiche les 100 derniers mouvements. Le filtre **Ruptures uniquement** permet de repérer les produits à réapprovisionner.
+
+Une demande de devis reste possible en cas de rupture et ne réserve rien. La création d’une commande, directe ou issue d’un devis, déduit les quantités immédiatement. Si un article manque, toute la commande est refusée. Le client peut actualiser les stocks et réessayer après réapprovisionnement. La confirmation ne déduit rien de plus.
+
+## Gestion des devis
+
+1. Dans **Panier**, sélectionner **Demander un devis** avec un compte client. Si le devis est obligatoire, cette option remplace la commande directe.
+2. Dans **Administration → Devis**, vérifier les quantités, ajuster les prix unitaires HT, appliquer une remise globale en pourcentage et choisir la date de validité. **Envoyer le devis** publie une offre définitive dans l’espace client. Aucun e-mail n’est envoyé.
+3. Dans **Mes devis**, actualiser la liste, consulter la demande initiale et télécharger le PDF. Le client peut accepter ou refuser jusqu’à la fin de la date indiquée, selon le calendrier du serveur.
+4. L’acceptation crée une seule commande en attente de confirmation. La remise est appliquée au prix unitaire HT, arrondi au centime le plus proche (demi-centime vers le haut) avant multiplication par la quantité. Les changements du catalogue ne modifient pas l’offre.
+
+Pour tester l’API, lancer l’application avec une base locale jetable et exécuter `node src/test/quotes.mjs` avec les mêmes variables d’environnement `SALES_PORT`, `SALES_ADMIN_EMAIL` et `SALES_ADMIN_PASSWORD`. Le test modifie les paramètres temporairement et conserve les fiches et transactions créées.
 
 Après connexion, React envoie un JWT dans l’en-tête `Authorization` des requêtes protégées. Spring Security vérifie la signature RSA, l’expiration et l’autorisation client ou administrateur. Le jeton dure 30 minutes. React le conserve en mémoire et un redémarrage de Spring génère une nouvelle clé de signature pour cette démo locale.
 
@@ -36,8 +53,12 @@ React envoie les requêtes HTTP au contrôleur Spring MVC et affiche les résult
 | customers | Identifiant, nom ou raison sociale, e-mail unique sans distinction de casse, téléphone et adresse de facturation facultatifs |
 | products | Identifiant, référence unique mise en majuscules, désignation, bien ou service, prix unitaire HT et devise (CDF, EUR ou USD) |
 | customer_accounts | Fiche client et empreinte BCrypt du mot de passe |
+| stock_movements | Produit, date, variation, solde, motif et commande éventuelle |
 | sales_orders | Client, statut, date, total HT et devise d’une commande |
 | sales_order_lines | Articles, quantités et prix HT conservés pour chaque commande |
+| quotations | Client, devise, dates, remise et lien vers la commande créée |
+| quotation_requests | Articles, quantités et prix HT demandés |
+| quotation_offers | Quantités et prix unitaires HT proposés avant remise |
 | shop_settings | Nom de la boutique, ouverture des commandes et exigence de devis |
 
 Dans `psql`, utiliser `\dt` pour afficher les tables et `TABLE customers;` ou `TABLE products;` pour lire les fiches.

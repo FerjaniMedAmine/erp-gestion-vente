@@ -31,6 +31,14 @@ public class OrderLine {
         this.quantity = quantity;
     }
 
+    public OrderLine(OrderLine source, BigDecimal price, int quantity) {
+        this.productId = source.productId;
+        this.sku = source.sku;
+        this.name = source.name;
+        this.unitPrice = price;
+        this.quantity = quantity;
+    }
+
     public Long getProductId() { return productId; }
     public String getSku() { return sku; }
     public String getName() { return name; }

@@ -47,10 +47,14 @@ export function Catalog({products, settings, notice, add}) {
           <span className="product-kind">{product.kind === 'BIEN' ? 'Produit' : 'Service'}</span>
           <span className="product-sku">{product.sku}</span>
         </div>
-        <h2>{product.name}</h2>
+        <div><h2>{product.name}</h2>
+          {product.kind === 'BIEN' && <p className={product.stock ? 'availability' : 'shortage'}>
+            {product.stock ? product.stock + ' en stock' : 'Rupture de stock · Devis possible'}
+          </p>}
+        </div>
         <div className="product-footer"><strong>{money(product.unitPrice, product.currency)} <small>HT</small></strong>
-          <button disabled={Boolean(message)} aria-label={`Ajouter ${product.name} au panier`}
-            onClick={() => add(product)}>Ajouter au panier</button></div>
+          <button disabled={!settings?.orderingEnabled} aria-label={`Ajouter ${product.name} au panier`}
+            onClick={() => add(product)}>{product.stock === 0 ? 'Ajouter pour devis' : 'Ajouter au panier'}</button></div>
       </article>)}
     </div> : <p className="card empty catalog-empty">
       {products ? (filtering ? 'Aucun article ne correspond aux filtres.' : 'Le catalogue est vide.') : 'Chargement du catalogue…'}
@@ -58,14 +62,18 @@ export function Catalog({products, settings, notice, add}) {
   </>;
 }
 
-export function Cart({items, settings, busy, changeQuantity, checkout, signedIn, notice}) {
+export function Cart({items, products, reload, settings, busy, changeQuantity, checkout, signedIn, notice}) {
+  const [refreshError, setRefreshError] = useState('');
+  const stock = new Map(products?.map(p => [p.id, p.stock]));
+  const short = items.filter(({product, quantity}) => product.kind === 'BIEN'
+    && quantity > (stock.get(product.id) ?? 0));
   const total = items.reduce((sum, {product, quantity}) => sum + product.unitPrice * quantity, 0);
   const message = orderingMessage(settings);
   const currency = items[0]?.product.currency;
   return <>
     <div className="page-heading cart-heading"><h1>Panier</h1><a href="#catalogue">Retour au catalogue</a></div>
     {notice && <div className="notice checkout-notice" role="status">
-      {notice} <a href="#commandes">Voir mes commandes</a>
+      {notice}
     </div>}
     {items.length ? <div className="cart-layout">
       <section className="card cart-items" aria-label="Articles du panier">
@@ -90,8 +98,19 @@ export function Cart({items, settings, busy, changeQuantity, checkout, signedIn,
         <div className="summary">
           <span>Total HT</span><strong>{money(total, currency)}</strong>
         </div>
-        <button disabled={busy || Boolean(message)} onClick={checkout}>
+        {short.length > 0 && <div role="alert">
+          {short.map(({product}) => <p key={product.id}>{product.name} · Stock disponible {stock.get(product.id) ?? 0}</p>)}
+          <p>Réduisez la quantité ou demandez un devis.</p>
+        </div>}
+        {items.some(item => item.product.kind === 'BIEN') && <button className="text-button" disabled={busy}
+          onClick={() => {setRefreshError(''); reload().catch(e => setRefreshError(e.message));}}>Actualiser les stocks</button>}
+        {refreshError && <p role="alert">{refreshError}</p>}
+        {!settings?.quoteRequired && <button disabled={busy || Boolean(message) || short.length > 0} onClick={() => checkout(false)}>
           {busy ? 'Envoi…' : signedIn ? 'Passer la commande' : 'Se connecter pour commander'}
+        </button>}
+        <button className={settings?.quoteRequired ? '' : 'quiet'} disabled={busy || !settings?.orderingEnabled}
+          onClick={() => checkout(true)}>
+          {signedIn ? 'Demander un devis' : 'Se connecter pour demander un devis'}
         </button>
         {message && <p className="notice">{message}</p>}
       </aside>

@@ -57,7 +57,7 @@ class JwtSecurity {
                         .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/shop").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
-                        .requestMatchers("/api/orders", "/api/orders/**").hasAuthority("SCOPE_order")
+                        .requestMatchers("/api/orders", "/api/orders/**", "/api/quotes", "/api/quotes/**").hasAuthority("SCOPE_order")
                         .requestMatchers("/api/admin/**", "/api/customers", "/api/customers/**",
                                 "/api/products", "/api/products/**").hasAuthority("SCOPE_admin")
                         .anyRequest().denyAll())

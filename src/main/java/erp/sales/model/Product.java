@@ -37,6 +37,16 @@ public class Product {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    @Column(nullable = false, columnDefinition = "integer default 0 check (stock >= 0)")
+    private int stock;
+
+    public Integer getStock() { return "BIEN".equals(kind) ? stock : null; }
+
+    public void setStock(int quantity) {
+        if (quantity < 0 || !"BIEN".equals(kind)) throw new IllegalArgumentException();
+        stock = quantity;
+    }
+
     protected Product() {}
 
     public Product(String sku, String name, String kind, BigDecimal unitPrice, String currency) {

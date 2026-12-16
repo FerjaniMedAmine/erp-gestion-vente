@@ -1,6 +1,8 @@
 import React, {useEffect, useState} from 'react';
 import {formValues, money} from './api.js';
 import {Orders} from './shop.jsx';
+import Inventory from './inventory.jsx';
+import Quotes from './quotes.jsx';
 
 function PriceFields({product}) {
   return <>
@@ -14,6 +16,7 @@ function PriceFields({product}) {
 
 function Products({products, save, reload, busy}) {
   const [edit, setEdit] = useState(null);
+  const [kind, setKind] = useState('BIEN');
   async function submit(event) {
     event.preventDefault();
     const body = formValues(event);
@@ -26,7 +29,7 @@ function Products({products, save, reload, busy}) {
 
   return <>
     <div className="section-heading"><h2>Produits et prix</h2>
-      {!edit && <button onClick={() => setEdit('new')}>Ajouter un produit</button>}
+      {!edit && <button onClick={() => {setKind('BIEN'); setEdit('new');}}>Ajouter un produit</button>}
     </div>
     {edit && <form className="card entry" onSubmit={submit} key={edit.id || edit}>
       <h3>{edit === 'new' ? 'Nouveau produit' : `Prix de ${edit.name}`}</h3>
@@ -34,7 +37,8 @@ function Products({products, save, reload, busy}) {
         {edit === 'new' && <>
           <label>Référence<input name="sku" maxLength={50} required/></label>
           <label>Désignation<input name="name" maxLength={150} required/></label>
-          <label>Type<select name="kind"><option value="BIEN">Produit</option><option value="SERVICE">Service</option></select></label>
+          <label>Type<select name="kind" value={kind} onChange={e => setKind(e.target.value)}><option value="BIEN">Produit</option><option value="SERVICE">Service</option></select></label>
+          {kind === 'BIEN' && <label>Stock initial<input type="number" min="0" max="999999999" name="stock" defaultValue="0" required/></label>}
         </>}
         <PriceFields product={edit === 'new' ? null : edit}/>
       </div>
@@ -103,7 +107,7 @@ function Settings({settings, save, onSettings, busy}) {
 }
 
 const sections = [
-  ['products', 'Produits et prix'], ['orders', 'Commandes'], ['settings', 'Paramètres'],
+  ['products', 'Produits et prix'], ['inventory', 'Stocks'], ['quotes', 'Devis'], ['orders', 'Commandes'], ['settings', 'Paramètres'],
   ['customers', 'Clients'], ['dashboards', 'Tableaux de bord'],
 ];
 
@@ -155,6 +159,8 @@ export default function Admin({request, settings, onSettings, products, reloadPr
       <section className="admin-content">
         {error && <p role="alert">{error}</p>}{notice && <p role="status" className="notice">{notice}</p>}
         {section === 'products' && <Products products={products} save={save} reload={reloadProducts} busy={busy}/>}
+        {section === 'inventory' && <Inventory products={products} reload={reloadProducts} request={request} save={save} busy={busy}/>}
+        {section === 'quotes' && <><h2>Devis</h2><Quotes admin request={request} settings={settings} products={products} reload={reloadProducts}/></>}
         {section === 'orders' && <><h2>Commandes</h2><Orders orders={orders} confirm={confirm} busy={busy}/></>}
         {section === 'settings' && <Settings settings={settings} save={save} onSettings={onSettings} busy={busy}/>}
         {section === 'customers' && <Customers customers={customers} save={save} busy={busy}

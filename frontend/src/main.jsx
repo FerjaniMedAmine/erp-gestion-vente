@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {api, formValues} from './api.js';
 import {Catalog, Cart, OrderList} from './shop.jsx';
 import Admin from './admin.jsx';
+import Quotes from './quotes.jsx';
 import './style.css';
 
 function Login({admin, checkout, onSuccess, onCancel}) {
@@ -80,8 +81,12 @@ function App() {
 
   useEffect(() => {
     api('shop').then(setSettings).catch(failure => setError(failure.message));
-    refreshProducts().catch(failure => setError(failure.message));
-  }, [refreshProducts]);
+  }, []);
+
+  useEffect(() => {
+    if (['catalogue','panier','administration'].includes(page))
+      refreshProducts().catch(failure => setError(failure.message));
+  }, [page, refreshProducts]);
 
   useEffect(() => {
     if (!session) return;
@@ -109,7 +114,7 @@ function App() {
     setNotice(message);
   }
 
-  async function checkout() {
+  async function checkout(quote) {
     if (!session) {setLogin(true); return;}
     if (!isCustomer) {setError('Utilisez un compte client pour commander.'); return;}
     setCheckoutBusy(true);
@@ -118,9 +123,10 @@ function App() {
       const items = cart.items.map(({product, quantity}) => ({
         productId: product.id, quantity, expectedUnitPrice: product.unitPrice, expectedCurrency: product.currency,
       }));
-      const order = await protectedRequest('orders', {method: 'POST', body: {checkoutId: cart.checkoutId, items}});
+      const order = await protectedRequest(quote ? 'quotes' : 'orders', {method: 'POST', body: {checkoutId: cart.checkoutId, items}});
       setCart({items: [], checkoutId: null});
-      setNotice(`Commande n° ${order.id} envoyée. Elle est en attente de confirmation.`);
+      setNotice(quote ? <>Demande de devis n° {order.id} envoyée. <a href="#devis">Voir mes devis</a></>
+        : <>Commande n° {order.id} envoyée. Elle est en attente de confirmation. <a href="#commandes">Voir mes commandes</a></>);
     } catch (failure) {
       setError(failure.message);
       if (failure.status === 409) {
@@ -138,6 +144,7 @@ function App() {
       <a className="brand" href="#catalogue"><img src="/favicon.svg" alt=""/>{settings?.shopName || 'Gestion de vente'}</a>
       {!adminPage && <nav className="shop-nav" aria-label="Navigation principale">
         <a href="#catalogue" aria-current={page === 'catalogue' ? 'page' : undefined}>Catalogue</a>
+        {isCustomer && <a href="#devis" aria-current={page === 'devis' ? 'page' : undefined}>Mes devis</a>}
         {isCustomer && <a href="#commandes" aria-current={page === 'commandes' ? 'page' : undefined}>Mes commandes</a>}
       </nav>}
       <div className="account-actions">
@@ -155,11 +162,14 @@ function App() {
       : adminPage ? isAdmin ? <Admin request={protectedRequest} settings={settings}
         onSettings={setSettings} products={products} reloadProducts={refreshProducts}/>
         : <main><h1>Administration</h1><p>Cette page est réservée à l’administrateur.</p></main>
+      : page === 'devis' ? <main><h1>Mes devis</h1>{isCustomer
+        ? <Quotes request={protectedRequest} settings={settings} products={products} reload={refreshProducts}/>
+        : <p>Connectez-vous avec un compte client pour voir vos devis.</p>}</main>
       : page === 'commandes' ? isCustomer ? <OrderList request={protectedRequest}/>
         : <main><h1>Mes commandes</h1><p>Connectez-vous avec un compte client pour voir vos commandes.</p></main>
       : <main className="storefront">
         {error && <p role="alert">{error}</p>}
-        {page === 'panier' ? <Cart items={cart.items} settings={settings} busy={checkoutBusy}
+        {page === 'panier' ? <Cart items={cart.items} products={products} reload={refreshProducts} settings={settings} busy={checkoutBusy}
           changeQuantity={setQuantity} checkout={checkout} signedIn={Boolean(session)} notice={notice}/>
           : <Catalog products={products} settings={settings} notice={notice} add={product => {
             const current = cart.items.find(item => item.product.id === product.id);

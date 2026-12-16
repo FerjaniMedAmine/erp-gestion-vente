@@ -32,8 +32,11 @@ public class OrderService {
     private final SalesOrderRepository orders;
     private final ShopSettingsService settings;
 
-    public OrderService(CustomerAccountRepository accounts, ProductRepository products,
+    private final InventoryService inventory;
+
+    public OrderService(InventoryService inventory, CustomerAccountRepository accounts, ProductRepository products,
                         SalesOrderRepository orders, ShopSettingsService settings) {
+        this.inventory = inventory;
         this.accounts = accounts;
         this.products = products;
         this.orders = orders;
@@ -65,11 +68,24 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Les commandes directes sont indisponibles.");
         }
 
+        var cart = validateCart(items);
+        return new OrderView(create(new SalesOrder(account, checkoutId, cart.currency(), cart.lines())));
+    }
+
+    SalesOrder create(SalesOrder order) {
+        var saved = orders.save(order);
+        inventory.allocate(saved);
+        return saved;
+    }
+
+    record Cart(String currency, List<OrderLine> lines) {}
+
+    Cart validateCart(List<Item> items) {
         var ids = items.stream().map(Item::productId).toList();
         if (new HashSet<>(ids).size() != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chaque article doit apparaître une seule fois.");
         }
-        var catalog = products.findAllById(ids).stream().collect(
+        var catalog = products.findByIdInOrderByIdAsc(ids).stream().collect(
                 Collectors.toMap(Product::getId, Function.identity()));
         if (catalog.size() != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Un article du panier est introuvable.");
@@ -87,7 +103,7 @@ public class OrderService {
             }
         }
         var lines = items.stream().map(item -> new OrderLine(catalog.get(item.productId()), item.quantity())).toList();
-        return new OrderView(orders.save(new SalesOrder(account, checkoutId, currency, lines)));
+        return new Cart(currency, lines);
     }
 
     @Transactional(readOnly = true)

@@ -5,6 +5,8 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import erp.sales.model.Customer;
+import erp.sales.model.StockMovement;
+import erp.sales.service.InventoryService;
 import erp.sales.model.Product;
 import erp.sales.service.CatalogService;
 import jakarta.validation.Valid;
@@ -18,7 +20,10 @@ import org.springframework.web.bind.annotation.*;
 class CatalogController {
     private final CatalogService catalog;
 
-    CatalogController(CatalogService catalog) {
+    private final InventoryService inventory;
+
+    CatalogController(CatalogService catalog, InventoryService inventory) {
+        this.inventory = inventory;
         this.catalog = catalog;
     }
 
@@ -27,7 +32,22 @@ class CatalogController {
     record ProductInput(@NotBlank @Pattern(regexp="[a-zA-Z0-9][a-zA-Z0-9._-]{0,49}") String sku,
                         @NotBlank @Size(max=150) String name, @NotNull @Pattern(regexp="BIEN|SERVICE") String kind,
                         @NotNull @DecimalMin("0") @Digits(integer=10,fraction=2) BigDecimal unitPrice,
-                        @NotNull @Pattern(regexp="CDF|EUR|USD") String currency) {}
+                        @NotNull @Pattern(regexp="CDF|EUR|USD") String currency,
+                        @PositiveOrZero @Digits(integer=9, fraction=0) BigDecimal stock) {}
+
+    record StockInput(@NotNull @PositiveOrZero @Digits(integer=9, fraction=0) BigDecimal expected,
+                      @NotNull @PositiveOrZero @Digits(integer=9, fraction=0) BigDecimal balance,
+                      @NotBlank @Size(max=200) String reason) {}
+
+    @GetMapping("/admin/products/{id}/movements")
+    List<StockMovement> movements(@PathVariable long id) {
+        return inventory.history(id);
+    }
+
+    @PutMapping("/admin/products/{id}/stock")
+    Product adjust(@PathVariable long id, @Valid @RequestBody StockInput input) {
+        return inventory.adjust(id, input.expected().intValueExact(), input.balance().intValueExact(), input.reason());
+    }
 
     record PriceInput(@NotNull @DecimalMin("0") @Digits(integer=10,fraction=2) BigDecimal unitPrice,
                       @NotNull @Pattern(regexp="CDF|EUR|USD") String currency) {}
@@ -47,7 +67,8 @@ class CatalogController {
 
     @PostMapping("/products") @ResponseStatus(HttpStatus.CREATED)
     Product createProduct(@Valid @RequestBody ProductInput input) {
-        return catalog.createProduct(input.sku(), input.name(), input.kind(), input.unitPrice(), input.currency());
+        return catalog.createProduct(input.sku(), input.name(), input.kind(), input.unitPrice(), input.currency(),
+                input.stock() == null ? 0 : input.stock().intValueExact());
     }
 
     @PutMapping("/admin/products/{id}/price")
